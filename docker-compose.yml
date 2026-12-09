@@ -1,0 +1,80 @@
+services:
+  haproxy:
+    image: haproxy:2.9-alpine
+    container_name: haproxy
+    ports:
+      - "8081:80"
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      - web1
+      - web2
+
+  web1:
+    build: ./web-app
+    container_name: web1
+    environment:
+      SERVER_NAME: WEB-01
+      COORDINATOR_URL: http://blockchain1:8000
+      NODE1_URL: http://blockchain1:8000
+      NODE2_URL: http://blockchain2:8000
+      NODE3_URL: http://blockchain3:8000
+    depends_on:
+      - blockchain1
+      - blockchain2
+      - blockchain3
+
+  web2:
+    build: ./web-app
+    container_name: web2
+    environment:
+      SERVER_NAME: WEB-02
+      COORDINATOR_URL: http://blockchain1:8000
+      NODE1_URL: http://blockchain1:8000
+      NODE2_URL: http://blockchain2:8000
+      NODE3_URL: http://blockchain3:8000
+    depends_on:
+      - blockchain1
+      - blockchain2
+      - blockchain3
+
+  blockchain1:
+    build: ./blockchain-node
+    container_name: blockchain1
+    environment:
+      NODE_NAME: blockchain1
+      ROLE: coordinator
+      PEERS: http://blockchain2:8000,http://blockchain3:8000
+    ports:
+      - "8001:8000"
+    volumes:
+      - bc1_data:/data
+
+  blockchain2:
+    build: ./blockchain-node
+    container_name: blockchain2
+    environment:
+      NODE_NAME: blockchain2
+      ROLE: replica
+      COORDINATOR_URL: http://blockchain1:8000
+    ports:
+      - "8002:8000"
+    volumes:
+      - bc2_data:/data
+
+  blockchain3:
+    build: ./blockchain-node
+    container_name: blockchain3
+    environment:
+      NODE_NAME: blockchain3
+      ROLE: replica
+      COORDINATOR_URL: http://blockchain1:8000
+    ports:
+      - "8003:8000"
+    volumes:
+      - bc3_data:/data
+
+volumes:
+  bc1_data:
+  bc2_data:
+  bc3_data:

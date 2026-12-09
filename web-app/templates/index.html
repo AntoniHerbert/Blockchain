@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro de Imóveis em Blockchain</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <style>
+    .badge-ok { background: #1e7e34; color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; }
+    .badge-err { background: #c82333; color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; }
+    .server-banner { background: #11191f; color: #fff; padding: 12px 16px; border-radius: 8px; margin-bottom: 1.2rem; display: flex; justify-content: space-between; align-items: center; }
+    .alert-ok { background: #d4edda; color: #155724; padding: 12px; border-radius: 6px; margin-bottom: 1rem; }
+    .alert-err { background: #f8d7da; color: #721c24; padding: 12px; border-radius: 6px; margin-bottom: 1rem; }
+    .hash-cell { font-family: monospace; font-size: 0.78rem; word-break: break-all; max-width: 240px; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="server-banner">
+      <strong>Requisição atendida pelo servidor {{ server_name }}</strong>
+      <span>Leitura via nó: <strong>{{ source_node or "Nenhum nó disponível" }}</strong></span>
+    </div>
+
+    <h1>Registro de Imóveis — Blockchain Distribuída</h1>
+
+    {% if msg %}<div class="alert-ok">{{ msg }}</div>{% endif %}
+    {% if erro %}<div class="alert-err">{{ erro }}</div>{% endif %}
+
+    <!-- RF08: Monitoramento dos nós -->
+    <section>
+      <h3>Monitoramento dos Nós da Blockchain</h3>
+      <div class="grid">
+        {% for n in nodes_status %}
+        <article>
+          <strong>{{ n.name }}</strong> ({{ n.role }})<br><br>
+          {% if n.online %}
+            <span class="badge-ok">Disponível</span>
+          {% else %}
+            <span class="badge-err">Indisponível</span>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- RF01 e RF03: Cadastro e Transferência -->
+    <section class="grid">
+      <article>
+        <h3>Cadastrar Imóvel</h3>
+        <form method="post" action="/imoveis">
+          <label>Identificador Único (ex: IMV003)
+            <input type="text" name="imovelId" required>
+          </label>
+          <label>Endereço
+            <input type="text" name="endereco" required>
+          </label>
+          <label>Nome do Proprietário
+            <input type="text" name="proprietario" required>
+          </label>
+          <button type="submit">Cadastrar</button>
+        </form>
+      </article>
+
+      <article>
+        <h3>Transferir Propriedade</h3>
+        <form method="post" action="/transferencias">
+          <label>Imóvel
+            <select name="imovelId" required>
+              <option value="" disabled selected>Selecione um imóvel</option>
+              {% for p in properties %}
+                <option value="{{ p.imovelId }}">{{ p.imovelId }} — {{ p.endereco }} (Atual: {{ p.proprietario }})</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Novo Proprietário
+            <input type="text" name="novoProprietario" required>
+          </label>
+          <button type="submit">Transferir</button>
+        </form>
+      </article>
+    </section>
+
+    <!-- RF02: Listagem de imóveis -->
+    <section>
+      <h3>Imóveis Cadastrados</h3>
+      {% if properties %}
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Endereço</th>
+            <th>Proprietário Atual</th>
+            <th>Data do Registro</th>
+            <th>Histórico</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in properties %}
+          <tr>
+            <td><strong>{{ p.imovelId }}</strong></td>
+            <td>{{ p.endereco }}</td>
+            <td>{{ p.proprietario }}</td>
+            <td>{{ p.dataRegistro }}</td>
+            <td><a href="/?historico={{ p.imovelId }}">Ver histórico</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p>Nenhum imóvel cadastrado (ou todos os nós estão indisponíveis).</p>
+      {% endif %}
+    </section>
+
+    <!-- RF04: Histórico de propriedade -->
+    {% if selected_id %}
+    <section>
+      <article>
+        <h3>Histórico de Propriedade — {{ selected_id }}</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Bloco</th>
+              <th>Data/Hora</th>
+              <th>Operação</th>
+              <th>Proprietário</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in selected_history %}
+            <tr>
+              <td>#{{ h.bloco }}</td>
+              <td>{{ h.timestamp }}</td>
+              <td>{{ h.operacao }}</td>
+              <td>{{ h.proprietario }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </article>
+    </section>
+    {% endif %}
+
+    <!-- RF06: Verificação de integridade -->
+    <section>
+      <h3>Verificação de Integridade</h3>
+      <a href="/?verificar=1" role="button" class="secondary">Verificar Integridade da Blockchain</a>
+      {% if validation_results %}
+      <div style="margin-top: 1rem;">
+        {% for r in validation_results %}
+          <p>
+            <strong>{{ r.node }}:</strong>
+            {% if not r.online %}
+              <span class="badge-err">Indisponível</span>
+            {% elif r.valid %}
+              <span class="badge-ok">Cadeia Válida</span>
+            {% else %}
+              <span class="badge-err">CADEIA INVÁLIDA</span> — {{ r.errors | join("; ") }}
+            {% endif %}
+          </p>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- RF05: Visualização da blockchain -->
+    <section>
+      <h3>Visualização da Blockchain ({{ chain | length }} blocos)</h3>
+      <div class="overflow-auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Index</th>
+              <th>Timestamp</th>
+              <th>Dados</th>
+              <th>Previous Hash</th>
+              <th>Hash</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in chain %}
+            <tr>
+              <td>{{ b.index }}</td>
+              <td>{{ b.timestamp }}</td>
+              <td><pre style="margin:0; font-size:0.78rem;">{{ b.data | tojson(indent=2) }}</pre></td>
+              <td class="hash-cell">{{ b.previousHash }}</td>
+              <td class="hash-cell">{{ b.hash }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
